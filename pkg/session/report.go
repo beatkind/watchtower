@@ -110,6 +110,7 @@ func NewReport(progress Progress) types.Report {
 		default:
 			update.state = StaleState
 			report.stale = append(report.stale, update)
+			anyBlocking = true
 		}
 	}
 

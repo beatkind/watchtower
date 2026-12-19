@@ -333,6 +333,20 @@ Turns out everything is on fire
 			Eventually(router.sent).Should(Receive(BeTrue()))
 		})
 
+		It("keeps sending when a warning was logged during a no-notify session", func() {
+			router := &blockingRouter{unlock: make(chan bool, 1), sent: make(chan bool, 1)}
+			shoutrrr, err := sentrylessNotifier("", false, router)
+			Expect(err).NotTo(HaveOccurred())
+			go sendNotifications(shoutrrr)
+
+			shoutrrr.entries = []*logrus.Entry{{Level: logrus.ErrorLevel, Message: "cleanup failed"}}
+			shoutrrr.SendNotification(wtFakeReport{updated: []wt.ContainerReport{wtFakeContainerReport{}}, quiet: true})
+			router.unlock <- true
+			shoutrrr.Close()
+
+			Eventually(router.sent).Should(Receive(BeTrue()))
+		})
+
 		It("SlowNotificationSent", func() {
 			shoutrrr, blockingRouter := sendNotificationsWithBlockingRouter(true)
 
