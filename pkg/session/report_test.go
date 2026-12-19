@@ -84,6 +84,20 @@ var _ = Describe("the session report", func() {
 			Expect(m.Report().AllUpdatedNoNotify()).To(BeFalse())
 		})
 
+		It("is false when a container is stale but was not updated", func() {
+			m := newProgress()
+			scanned(m, "updt1", true)
+			c := fakeContainer{
+				id:        wt.ContainerID("01d1mon1"),
+				name:      "mon1",
+				imageName: "mock/mon1:latest",
+				imageID:   wt.ImageID("01d1mon1"),
+			}
+			m.AddScanned(c, wt.ImageID("d0a1mon1"))
+
+			Expect(m.Report().AllUpdatedNoNotify()).To(BeFalse())
+		})
+
 		It("is false when only fresh containers were seen", func() {
 			m := newProgress()
 			c := fakeContainer{

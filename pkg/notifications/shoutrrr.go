@@ -172,15 +172,24 @@ func (n *shoutrrrTypeNotifier) StartNotification() {
 
 // SendNotification sends the queued up messages as a notification
 func (n *shoutrrrTypeNotifier) SendNotification(report t.Report) {
-	if report != nil && report.AllUpdatedNoNotify() {
-		// Every updated container opted out of notifications and nothing
-		// failed or was skipped: deliver nothing for this session.
+	if report != nil && report.AllUpdatedNoNotify() && !hasWarnings(n.entries) {
+		// Every updated container opted out of notifications, nothing failed,
+		// was skipped or is stale, and no warnings were logged: deliver nothing.
 		n.entries = nil
 		LocalLog.Info("Skipping notification: every updated container has the no-notify label")
 		return
 	}
 	n.sendEntries(n.entries, report)
 	n.entries = nil
+}
+
+func hasWarnings(entries []*log.Entry) bool {
+	for _, entry := range entries {
+		if entry.Level <= log.WarnLevel {
+			return true
+		}
+	}
+	return false
 }
 
 // Close prevents further messages from being queued and waits until all the currently queued up messages have been sent
