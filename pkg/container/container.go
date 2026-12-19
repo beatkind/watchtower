@@ -313,6 +313,15 @@ func (c Container) GetCreateConfig() *dockercontainer.Config {
 		config.Hostname = ""
 	}
 
+	// When sharing the host's UTS namespace, the hostname and domain name
+	// reported by inspect are the host's own values. The daemon refuses to
+	// create a container with both a hostname and UTS mode "host" set, so
+	// they must not be passed on to the new container.
+	if hostConfig.UTSMode.IsHost() {
+		config.Hostname = ""
+		config.Domainname = ""
+	}
+
 	if util.SliceEqual(config.Entrypoint, imageConfig.Entrypoint) {
 		config.Entrypoint = nil
 		if util.SliceEqual(config.Cmd, imageConfig.Cmd) {
