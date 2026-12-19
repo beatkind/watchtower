@@ -155,6 +155,27 @@ var _ = Describe("the container", func() {
 			})
 		})
 	})
+	Describe("GetCreateConfig hostname handling", func() {
+		When("the container uses the host UTS namespace", func() {
+			It("should clear the hostname and domain name", func() {
+				c := MockContainer(
+					WithHostname("dockerhost", "example.com"),
+					WithUTSMode("host"),
+				)
+				config := c.GetCreateConfig()
+				Expect(config.Hostname).To(BeEmpty())
+				Expect(config.Domainname).To(BeEmpty())
+			})
+		})
+		When("the container uses its own UTS namespace", func() {
+			It("should keep the hostname and domain name", func() {
+				c := MockContainer(WithHostname("myhost", "example.com"))
+				config := c.GetCreateConfig()
+				Expect(config.Hostname).To(Equal("myhost"))
+				Expect(config.Domainname).To(Equal("example.com"))
+			})
+		})
+	})
 	When("asked for metadata", func() {
 		var c *Container
 		BeforeEach(func() {

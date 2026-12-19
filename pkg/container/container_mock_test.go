@@ -78,3 +78,16 @@ func WithImageHealthcheck(healthConfig dockerContainer.HealthConfig) MockContain
 		img.Config.Healthcheck = &healthConfig
 	}
 }
+
+func WithHostname(hostname, domainname string) MockContainerUpdate {
+	return func(c *dockerContainer.InspectResponse, i *image.InspectResponse) {
+		c.Config.Hostname = hostname
+		c.Config.Domainname = domainname
+	}
+}
+
+func WithUTSMode(mode dockerContainer.UTSMode) MockContainerUpdate {
+	return func(c *dockerContainer.InspectResponse, i *image.InspectResponse) {
+		c.HostConfig.UTSMode = mode
+	}
+}
