@@ -1,35 +1,33 @@
-build:
-  main: ./main.go
-  binary: watchtower
-  goos:
-    - linux
-    - windows
-  goarch:
-    - amd64
-    - 386
-    - arm
-    - arm64
-  ldflags:
-    - -s -w -X github.com/beatkind/watchtower/internal/meta.Version={{.Version}}
+version: 2
+
+builds:
+  - main: ./main.go
+    binary: watchtower
+    goos:
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - "386"
+      - arm
+      - arm64
+    ldflags:
+      - -s -w -X github.com/beatkind/watchtower/internal/meta.Version={{.Version}}
 archives:
-  - 
-    name_template: "{{.ProjectName}}_{{.Os}}_{{.Arch}}"
-    format: tar.gz
-    replacements:
-      arm: armhf
-      arm64: arm64v8
-      amd64: amd64
-      386: 386
-      darwin: macOS
-      linux: linux
+  - name_template: >-
+      {{ .ProjectName }}_{{ .Os }}_
+      {{- if eq .Arch "arm" }}armhf
+      {{- else if eq .Arch "arm64" }}arm64v8
+      {{- else }}{{ .Arch }}{{ end }}
+    formats: [tar.gz]
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
     files:
       - LICENSE.md
 dockers:
   -
-    use_buildx: true
+    use: buildx
     build_flag_templates: [ "--platform=linux/amd64" ]
     goos: linux
     goarch: amd64
@@ -39,7 +37,7 @@ dockers:
       - beatkind/watchtower:amd64-{{ .Version }}
       - beatkind/watchtower:amd64-latest
   - 
-    use_buildx: true
+    use: buildx
     build_flag_templates: [ "--platform=linux/386" ]
     goos: linux
     goarch: 386
@@ -49,7 +47,7 @@ dockers:
       - beatkind/watchtower:i386-{{ .Version }}
       - beatkind/watchtower:i386-latest
   - 
-    use_buildx: true
+    use: buildx
     build_flag_templates: [ "--platform=linux/arm/v6" ]
     goos: linux
     goarch: arm
@@ -59,7 +57,7 @@ dockers:
       - beatkind/watchtower:armhf-{{ .Version }}
       - beatkind/watchtower:armhf-latest
   - 
-    use_buildx: true
+    use: buildx
     build_flag_templates: [ "--platform=linux/arm64/v8" ]
     goos: linux
     goarch: arm64

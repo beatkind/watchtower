@@ -65,5 +65,5 @@ jobs:
       - name: Build
         uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6
         with:
-          version: v0.184.0
-          args: --snapshot --skip-publish --debug
+          version: "~> v2"
+          args: release --snapshot --clean --skip=publish --verbose
