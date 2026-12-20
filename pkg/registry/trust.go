@@ -6,7 +6,7 @@ import (
 	"errors"
 	"os"
 
-	"github.com/beatkind/watchtower/pkg/registry/helpers"
+	"github.com/beatkind/watchtower/v2/pkg/registry/helpers"
 	cliconfig "github.com/docker/cli/cli/config"
 	"github.com/docker/cli/cli/config/configfile"
 	"github.com/docker/cli/cli/config/credentials"

@@ -6,11 +6,11 @@ import (
 
 	"github.com/sirupsen/logrus"
 
-	"github.com/beatkind/watchtower/internal/actions"
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/internal/actions"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 	dockerContainer "github.com/docker/docker/api/types/container"
 
-	. "github.com/beatkind/watchtower/internal/actions/mocks"
+	. "github.com/beatkind/watchtower/v2/internal/actions/mocks"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

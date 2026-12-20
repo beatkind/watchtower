@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beatkind/watchtower/internal/actions/mocks"
-	"github.com/beatkind/watchtower/pkg/registry/manifest"
+	"github.com/beatkind/watchtower/v2/internal/actions/mocks"
+	"github.com/beatkind/watchtower/v2/pkg/registry/manifest"
 	"github.com/docker/docker/api/types/image"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"

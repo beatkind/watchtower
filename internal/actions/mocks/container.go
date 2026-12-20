@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/beatkind/watchtower/pkg/container"
-	wt "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/container"
+	wt "github.com/beatkind/watchtower/v2/pkg/types"
 	dockerContainer "github.com/docker/docker/api/types/container"
 	dockerImage "github.com/docker/docker/api/types/image"
 	"github.com/docker/go-connections/nat"

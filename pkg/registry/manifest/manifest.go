@@ -5,8 +5,8 @@ import (
 	"fmt"
 	url2 "net/url"
 
-	"github.com/beatkind/watchtower/pkg/registry/helpers"
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/registry/helpers"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 	ref "github.com/distribution/reference"
 	"github.com/sirupsen/logrus"
 )

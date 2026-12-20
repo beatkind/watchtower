@@ -1,7 +1,7 @@
 package notifications
 
 import (
-	t "github.com/beatkind/watchtower/pkg/types"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 	log "github.com/sirupsen/logrus"
 )
 

@@ -1,8 +1,8 @@
 package lifecycle
 
 import (
-	"github.com/beatkind/watchtower/pkg/container"
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/container"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 	log "github.com/sirupsen/logrus"
 )
 

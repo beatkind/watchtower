@@ -1,7 +1,7 @@
 package metrics
 
 import (
-	"github.com/beatkind/watchtower/pkg/metrics"
+	"github.com/beatkind/watchtower/v2/pkg/metrics"
 	"net/http"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"

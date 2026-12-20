@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/beatkind/watchtower/internal/util"
-	wt "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/internal/util"
+	wt "github.com/beatkind/watchtower/v2/pkg/types"
 	"github.com/sirupsen/logrus"
 
 	dockercontainer "github.com/docker/docker/api/types/container"

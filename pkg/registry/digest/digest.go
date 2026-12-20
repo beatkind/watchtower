@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/beatkind/watchtower/internal/meta"
-	"github.com/beatkind/watchtower/pkg/registry/auth"
-	"github.com/beatkind/watchtower/pkg/registry/manifest"
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/internal/meta"
+	"github.com/beatkind/watchtower/v2/pkg/registry/auth"
+	"github.com/beatkind/watchtower/v2/pkg/registry/manifest"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 	"github.com/sirupsen/logrus"
 )
 

@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/beatkind/watchtower/internal/meta"
-	"github.com/beatkind/watchtower/pkg/notifications/preview"
-	"github.com/beatkind/watchtower/pkg/notifications/preview/data"
+	"github.com/beatkind/watchtower/v2/internal/meta"
+	"github.com/beatkind/watchtower/v2/pkg/notifications/preview"
+	"github.com/beatkind/watchtower/v2/pkg/notifications/preview/data"
 )
 
 func main() {

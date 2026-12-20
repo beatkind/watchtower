@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beatkind/watchtower/internal/actions/mocks"
-	"github.com/beatkind/watchtower/pkg/registry/digest"
-	wtTypes "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/internal/actions/mocks"
+	"github.com/beatkind/watchtower/v2/pkg/registry/digest"
+	wtTypes "github.com/beatkind/watchtower/v2/pkg/types"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/ghttp"

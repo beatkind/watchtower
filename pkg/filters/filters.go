@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	t "github.com/beatkind/watchtower/pkg/types"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 )
 
 // WatchtowerContainersFilter filters only watchtower containers

@@ -4,12 +4,12 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/beatkind/watchtower/internal/util"
-	"github.com/beatkind/watchtower/pkg/container"
-	"github.com/beatkind/watchtower/pkg/lifecycle"
-	"github.com/beatkind/watchtower/pkg/session"
-	"github.com/beatkind/watchtower/pkg/sorter"
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/internal/util"
+	"github.com/beatkind/watchtower/v2/pkg/container"
+	"github.com/beatkind/watchtower/v2/pkg/lifecycle"
+	"github.com/beatkind/watchtower/v2/pkg/session"
+	"github.com/beatkind/watchtower/v2/pkg/sorter"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 	log "github.com/sirupsen/logrus"
 )
 

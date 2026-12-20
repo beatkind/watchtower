@@ -1,8 +1,8 @@
 package registry
 
 import (
-	"github.com/beatkind/watchtower/pkg/registry/helpers"
-	watchtowerTypes "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/registry/helpers"
+	watchtowerTypes "github.com/beatkind/watchtower/v2/pkg/types"
 	ref "github.com/distribution/reference"
 	"github.com/docker/docker/api/types/image"
 	log "github.com/sirupsen/logrus"

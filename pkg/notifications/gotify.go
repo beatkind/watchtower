@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"strings"
 
-	t "github.com/beatkind/watchtower/pkg/types"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 	shoutrrrGotify "github.com/containrrr/shoutrrr/pkg/services/gotify"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"

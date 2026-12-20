@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beatkind/watchtower/internal/actions/mocks"
-	"github.com/beatkind/watchtower/pkg/registry/auth"
+	"github.com/beatkind/watchtower/v2/internal/actions/mocks"
+	"github.com/beatkind/watchtower/v2/pkg/registry/auth"
 
-	wtTypes "github.com/beatkind/watchtower/pkg/types"
+	wtTypes "github.com/beatkind/watchtower/v2/pkg/types"
 	ref "github.com/distribution/reference"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"

@@ -3,7 +3,7 @@ package notifications
 import (
 	"net/url"
 
-	t "github.com/beatkind/watchtower/pkg/types"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 	shoutrrrTeams "github.com/containrrr/shoutrrr/pkg/services/teams"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
