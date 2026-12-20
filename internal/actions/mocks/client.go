@@ -25,6 +25,8 @@ type TestData struct {
 	StartContainerError error
 	// CreatedContainerID is the ID returned by StartContainer
 	CreatedContainerID t.ContainerID
+	// FailRenameTo makes RenameContainer fail when called with this name
+	FailRenameTo string
 	// RenamedTo records the names passed to RenameContainer, in order
 	RenamedTo []string
 	// LookupOnlyContainers can be resolved by GetContainer, but are not returned by ListContainers
@@ -69,6 +71,9 @@ func (client MockClient) StartContainer(_ t.Container) (t.ContainerID, error) {
 // RenameContainer is a mock method
 func (client MockClient) RenameContainer(_ t.Container, newName string) error {
 	client.TestData.RenamedTo = append(client.TestData.RenamedTo, newName)
+	if client.TestData.FailRenameTo != "" && newName == client.TestData.FailRenameTo {
+		return errors.New("rename failed")
+	}
 	return nil
 }
 
