@@ -3,10 +3,10 @@ package notifications
 import (
 	"time"
 
-	"github.com/beatkind/watchtower/internal/actions/mocks"
-	"github.com/beatkind/watchtower/internal/flags"
-	s "github.com/beatkind/watchtower/pkg/session"
-	wt "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/internal/actions/mocks"
+	"github.com/beatkind/watchtower/v2/internal/flags"
+	s "github.com/beatkind/watchtower/v2/pkg/session"
+	wt "github.com/beatkind/watchtower/v2/pkg/types"
 	"github.com/containrrr/shoutrrr/pkg/types"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"

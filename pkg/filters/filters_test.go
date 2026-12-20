@@ -3,7 +3,7 @@ package filters
 import (
 	"testing"
 
-	"github.com/beatkind/watchtower/pkg/container/mocks"
+	"github.com/beatkind/watchtower/v2/pkg/container/mocks"
 	"github.com/stretchr/testify/assert"
 )
 

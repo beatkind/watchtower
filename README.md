@@ -15,7 +15,7 @@ A process for automating Docker container base image updates.
 <br/><br/>
   
 [![codecov](https://codecov.io/gh/beatkind/watchtower/branch/main/graph/badge.svg)](https://codecov.io/gh/beatkind/watchtower)
-[![GoDoc](https://godoc.org/github.com/beatkind/watchtower?status.svg)](https://godoc.org/github.com/beatkind/watchtower)
+[![Go Reference](https://pkg.go.dev/badge/github.com/beatkind/watchtower/v2.svg)](https://pkg.go.dev/github.com/beatkind/watchtower/v2)
 [![Go Report Card](https://goreportcard.com/badge/github.com/beatkind/watchtower)](https://goreportcard.com/report/github.com/beatkind/watchtower)
 [![latest version](https://img.shields.io/github/tag/beatkind/watchtower.svg)](https://github.com/beatkind/watchtower/releases)
 [![Apache-2.0 License](https://img.shields.io/github/license/beatkind/watchtower.svg)](https://www.apache.org/licenses/LICENSE-2.0)

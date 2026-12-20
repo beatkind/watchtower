@@ -3,7 +3,7 @@ package session
 import (
 	"sort"
 
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 )
 
 type report struct {

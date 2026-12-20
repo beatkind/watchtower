@@ -1,7 +1,7 @@
 package container_test
 
 import (
-	wt "github.com/beatkind/watchtower/pkg/types"
+	wt "github.com/beatkind/watchtower/v2/pkg/types"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

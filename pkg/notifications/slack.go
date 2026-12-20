@@ -3,7 +3,7 @@ package notifications
 import (
 	"strings"
 
-	t "github.com/beatkind/watchtower/pkg/types"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 	shoutrrrDisco "github.com/containrrr/shoutrrr/pkg/services/discord"
 	shoutrrrSlack "github.com/containrrr/shoutrrr/pkg/services/slack"
 	log "github.com/sirupsen/logrus"

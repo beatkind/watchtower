@@ -5,10 +5,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/beatkind/watchtower/pkg/container"
-	"github.com/beatkind/watchtower/pkg/filters"
-	"github.com/beatkind/watchtower/pkg/sorter"
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/container"
+	"github.com/beatkind/watchtower/v2/pkg/filters"
+	"github.com/beatkind/watchtower/v2/pkg/sorter"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 
 	log "github.com/sirupsen/logrus"
 )

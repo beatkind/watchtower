@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	t "github.com/beatkind/watchtower/pkg/types"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 )
 
 type imageRef struct {

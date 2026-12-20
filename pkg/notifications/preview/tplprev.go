@@ -5,8 +5,8 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/beatkind/watchtower/pkg/notifications/preview/data"
-	"github.com/beatkind/watchtower/pkg/notifications/templates"
+	"github.com/beatkind/watchtower/v2/pkg/notifications/preview/data"
+	"github.com/beatkind/watchtower/v2/pkg/notifications/templates"
 )
 
 func Render(input string, states []data.State, loglevels []data.LogLevel) (string, error) {

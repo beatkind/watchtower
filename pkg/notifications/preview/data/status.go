@@ -1,6 +1,6 @@
 package data
 
-import wt "github.com/beatkind/watchtower/pkg/types"
+import wt "github.com/beatkind/watchtower/v2/pkg/types"
 
 type containerStatus struct {
 	containerID   wt.ContainerID

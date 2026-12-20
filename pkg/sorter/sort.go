@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 )
 
 // ByCreated allows a list of Container structs to be sorted by the container's

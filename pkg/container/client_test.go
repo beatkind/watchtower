@@ -5,10 +5,10 @@ import (
 
 	"github.com/docker/docker/api/types/network"
 
-	"github.com/beatkind/watchtower/internal/util"
-	"github.com/beatkind/watchtower/pkg/container/mocks"
-	"github.com/beatkind/watchtower/pkg/filters"
-	t "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/internal/util"
+	"github.com/beatkind/watchtower/v2/pkg/container/mocks"
+	"github.com/beatkind/watchtower/v2/pkg/filters"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 
 	"github.com/docker/docker/api/types/backend"
 	dockerContainer "github.com/docker/docker/api/types/container"

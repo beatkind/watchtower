@@ -5,9 +5,9 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/beatkind/watchtower/cmd"
-	"github.com/beatkind/watchtower/internal/flags"
-	"github.com/beatkind/watchtower/pkg/notifications"
+	"github.com/beatkind/watchtower/v2/cmd"
+	"github.com/beatkind/watchtower/v2/internal/flags"
+	"github.com/beatkind/watchtower/v2/pkg/notifications"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

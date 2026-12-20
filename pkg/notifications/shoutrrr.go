@@ -8,8 +8,8 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/beatkind/watchtower/pkg/notifications/templates"
-	t "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/notifications/templates"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 	"github.com/containrrr/shoutrrr"
 	"github.com/containrrr/shoutrrr/pkg/types"
 	log "github.com/sirupsen/logrus"

@@ -1,7 +1,7 @@
 package notifications
 
 import (
-	s "github.com/beatkind/watchtower/pkg/session"
+	s "github.com/beatkind/watchtower/v2/pkg/session"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

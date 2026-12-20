@@ -1,4 +1,4 @@
-module github.com/beatkind/watchtower
+module github.com/beatkind/watchtower/v2
 
 go 1.27.0
 

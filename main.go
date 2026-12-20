@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/beatkind/watchtower/cmd"
+	"github.com/beatkind/watchtower/v2/cmd"
 	log "github.com/sirupsen/logrus"
 )
 

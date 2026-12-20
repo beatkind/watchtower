@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/types"
 )
 
 type previewData struct {

@@ -15,9 +15,9 @@ import (
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/net/context"
 
-	"github.com/beatkind/watchtower/pkg/registry"
-	"github.com/beatkind/watchtower/pkg/registry/digest"
-	t "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/registry"
+	"github.com/beatkind/watchtower/v2/pkg/registry/digest"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 )
 
 const defaultStopSignal = "SIGTERM"

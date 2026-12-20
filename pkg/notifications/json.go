@@ -3,7 +3,7 @@ package notifications
 import (
 	"encoding/json"
 
-	t "github.com/beatkind/watchtower/pkg/types"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 )
 
 type jsonMap = map[string]interface{}

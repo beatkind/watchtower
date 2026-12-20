@@ -3,8 +3,8 @@ package session_test
 import (
 	"errors"
 
-	"github.com/beatkind/watchtower/pkg/session"
-	wt "github.com/beatkind/watchtower/pkg/types"
+	"github.com/beatkind/watchtower/v2/pkg/session"
+	wt "github.com/beatkind/watchtower/v2/pkg/types"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	t "github.com/beatkind/watchtower/pkg/types"
+	t "github.com/beatkind/watchtower/v2/pkg/types"
 )
 
 // MockClient is a mock that passes as a watchtower Client

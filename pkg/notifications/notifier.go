@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	ty "github.com/beatkind/watchtower/pkg/types"
+	ty "github.com/beatkind/watchtower/v2/pkg/types"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )

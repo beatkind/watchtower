@@ -9,9 +9,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/beatkind/watchtower/internal/flags"
-	"github.com/beatkind/watchtower/pkg/container"
-	"github.com/beatkind/watchtower/pkg/notifications"
+	"github.com/beatkind/watchtower/v2/internal/flags"
+	"github.com/beatkind/watchtower/v2/pkg/container"
+	"github.com/beatkind/watchtower/v2/pkg/notifications"
 	"github.com/spf13/cobra"
 )
 
