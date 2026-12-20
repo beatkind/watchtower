@@ -522,6 +522,29 @@ var _ = Describe("the update action", func() {
 			Expect(data.StoppedContainers).To(HaveLen(1))
 		})
 
+		It("should still restore the original name if the new container cannot be removed", func() {
+			data := newTestData(errors.New("port is already allocated"), "watchtower-new")
+			// makes the mock's StopContainer fail for the new container
+			data.NameOfContainerToKeep = "/watchtower"
+			client := CreateMockClient(data, false, false)
+			report, err := actions.Update(client, types.UpdateParams{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(report.Failed()).To(HaveLen(1))
+			Expect(data.StoppedContainers).To(HaveLen(1))
+			Expect(data.RenamedTo).To(HaveLen(2))
+			Expect(data.RenamedTo[1]).To(Equal("watchtower"))
+		})
+
+		It("should report the failed update if the original name cannot be restored", func() {
+			data := newTestData(errors.New("port is already allocated"), "watchtower-new")
+			data.FailRenameTo = "watchtower"
+			client := CreateMockClient(data, false, false)
+			report, err := actions.Update(client, types.UpdateParams{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(report.Failed()).To(HaveLen(1))
+			Expect(data.RenamedTo).To(HaveLen(2))
+		})
+
 		It("should restore the original name even if no container was created", func() {
 			data := newTestData(errors.New("create failed"), "")
 			client := CreateMockClient(data, false, false)
