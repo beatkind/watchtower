@@ -8,6 +8,7 @@ import (
 
 	"github.com/beatkind/watchtower/internal/actions"
 	"github.com/beatkind/watchtower/pkg/types"
+	dockerContainer "github.com/docker/docker/api/types/container"
 
 	. "github.com/beatkind/watchtower/internal/actions/mocks"
 	. "github.com/onsi/ginkgo/v2"
@@ -83,6 +84,27 @@ var _ = Describe("the actions package", func() {
 			It("should stop all but the latest one", func() {
 				err := actions.CheckForMultipleWatchtowerInstances(client, false, "")
 				Expect(err).NotTo(HaveOccurred())
+			})
+		})
+		When("given a running instance and newer instances that are not running", func() {
+			It("should not stop the running instance", func() {
+				data := &TestData{
+					NameOfContainerToKeep: "/watchtower",
+					Containers: []types.Container{
+						CreateMockContainerWithConfig(
+							"running", "/watchtower", "watchtower", true, false,
+							time.Now().AddDate(0, 0, -1), &dockerContainer.Config{}),
+						CreateMockContainerWithConfig(
+							"created-01", "/HAJsXGyIpARBfXjfVFJAiGdkSVAXzWZQ", "watchtower", false, false,
+							time.Now(), &dockerContainer.Config{}),
+						CreateMockContainerWithConfig(
+							"created-02", "/XncGLIAlWkBpKygXvXqDLHPBddGluvdh", "watchtower", false, false,
+							time.Now(), &dockerContainer.Config{}),
+					},
+				}
+				client := CreateMockClient(data, false, false)
+				Expect(actions.CheckForMultipleWatchtowerInstances(client, false, "")).To(Succeed())
+				Expect(data.StoppedContainers).To(BeEmpty())
 			})
 		})
 		When("deciding whether to cleanup images", func() {

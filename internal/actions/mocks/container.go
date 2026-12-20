@@ -20,6 +20,7 @@ func CreateMockContainer(id string, name string, image string, created time.Time
 			ID:      id,
 			Image:   image,
 			Name:    name,
+			State:   &dockerContainer.State{Running: true},
 			Created: created.String(),
 			HostConfig: &dockerContainer.HostConfig{
 				PortBindings: map[nat.Port][]nat.PortBinding{},

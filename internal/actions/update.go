@@ -2,6 +2,7 @@ package actions
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/beatkind/watchtower/internal/util"
 	"github.com/beatkind/watchtower/pkg/container"
@@ -223,12 +224,40 @@ func restartStaleContainer(container types.Container, client container.Client, p
 	if !params.NoRestart {
 		if newContainerID, err := client.StartContainer(container); err != nil {
 			log.Error(err)
+			if container.IsWatchtower() {
+				rollbackWatchtowerSelfUpdate(container, newContainerID, client, params)
+			}
 			return err
 		} else if container.ToRestart() && params.LifecycleHooks {
 			lifecycle.ExecutePostUpdateCommand(client, newContainerID)
 		}
 	}
 	return nil
+}
+
+// rollbackWatchtowerSelfUpdate undoes a failed watchtower self-update: it removes the
+// replacement container (if one was created) and gives the running instance back its
+// original name.
+//
+// Without this, the running instance would keep its random name, and on the next poll it
+// would create its replacement under that random name instead of the original one. If the
+// replacement keeps failing to start (e.g. because the old instance still holds a published
+// port), this leaves one orphaned container in the "Created" state behind on every poll.
+func rollbackWatchtowerSelfUpdate(c types.Container, newContainerID types.ContainerID, client container.Client, params types.UpdateParams) {
+	if newContainerID != "" {
+		if newContainer, err := client.GetContainer(newContainerID); err != nil {
+			log.WithError(err).Warn("Could not inspect the new watchtower container for cleanup")
+		} else if err := client.StopContainer(newContainer, params.Timeout); err != nil {
+			log.WithError(err).Warn("Could not remove the new watchtower container after it failed to start")
+		}
+	}
+
+	originalName := strings.TrimPrefix(c.Name(), "/")
+	if err := client.RenameContainer(c, originalName); err != nil {
+		log.WithError(err).Errorf("Could not restore the original name %q of the watchtower container", originalName)
+		return
+	}
+	log.Infof("Self-update failed, keeping the current watchtower instance running as %q", originalName)
 }
 
 // UpdateImplicitRestart iterates through the passed containers, setting the

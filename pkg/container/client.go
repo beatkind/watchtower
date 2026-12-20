@@ -278,25 +278,26 @@ func (client dockerClient) StartContainer(c t.Container) (t.ContainerID, error) 
 		return "", err
 	}
 
+	createdContainerID := t.ContainerID(createdContainer.ID)
+
 	if !(hostConfig.NetworkMode.IsHost()) {
 
 		for k := range simpleNetworkConfig.EndpointsConfig {
 			err = client.api.NetworkDisconnect(bg, k, createdContainer.ID, true)
 			if err != nil {
-				return "", err
+				return createdContainerID, err
 			}
 		}
 
 		for k, v := range networkConfig.EndpointsConfig {
 			err = client.api.NetworkConnect(bg, k, createdContainer.ID, v)
 			if err != nil {
-				return "", err
+				return createdContainerID, err
 			}
 		}
 
 	}
 
-	createdContainerID := t.ContainerID(createdContainer.ID)
 	if !c.IsRunning() && !client.ReviveStopped {
 		return createdContainerID, nil
 	}
