@@ -11,6 +11,7 @@ import (
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/network"
+	"github.com/docker/docker/api/types/versions"
 	sdkClient "github.com/docker/docker/client"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/net/context"
@@ -226,10 +227,28 @@ func (client dockerClient) StopContainer(c t.Container, timeout time.Duration) e
 
 func (client dockerClient) GetNetworkConfig(c t.Container) *network.NetworkingConfig {
 	config := &network.NetworkingConfig{
-		EndpointsConfig: c.ContainerInfo().NetworkSettings.Networks,
+		EndpointsConfig: make(map[string]*network.EndpointSettings, len(c.ContainerInfo().NetworkSettings.Networks)),
 	}
 
-	for _, ep := range config.EndpointsConfig {
+	// Per-endpoint MAC addresses can only be set from API v1.44 on. On older daemons, the
+	// MacAddress reported by inspect is runtime state rather than user configuration, and
+	// passing it back makes the docker client refuse to create the container with
+	// "specify mac-address per network requires API version 1.44".
+	stripMacAddress := versions.LessThan(client.api.ClientVersion(), "1.44")
+
+	for name, original := range c.ContainerInfo().NetworkSettings.Networks {
+		if original == nil {
+			config.EndpointsConfig[name] = nil
+			continue
+		}
+		// Copy the endpoint so the inspected container info is not mutated
+		ep := original.Copy()
+		config.EndpointsConfig[name] = ep
+
+		if stripMacAddress {
+			ep.MacAddress = ""
+		}
+
 		aliases := make([]string, 0, len(ep.Aliases))
 		cidAlias := c.ID().ShortID()
 

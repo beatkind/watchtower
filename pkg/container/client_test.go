@@ -335,6 +335,38 @@ var _ = Describe("the client", func() {
 				Expect(client.GetNetworkConfig(container).EndpointsConfig[`test`].Aliases).To(Equal([]string{"One", "Two", "Four"}))
 			})
 		})
+		When(`the endpoints report a MAC address`, func() {
+			endpointsWithMac := func() *Container {
+				container := MockContainer(WithImageName("docker.io/prefix/imagename:latest"))
+				container.containerInfo.NetworkSettings = &dockerContainer.NetworkSettings{
+					Networks: map[string]*network.EndpointSettings{
+						`test`: {MacAddress: "02:42:ac:11:00:02"},
+					},
+				}
+				return container
+			}
+			It(`should drop it when the API version is lower than 1.44`, func() {
+				oldDocker, _ := cli.NewClientWithOpts(
+					cli.WithHost(mockServer.URL()),
+					cli.WithHTTPClient(mockServer.HTTPTestServer.Client()),
+					cli.WithVersion("1.43"))
+				client := dockerClient{api: oldDocker}
+				container := endpointsWithMac()
+
+				Expect(client.GetNetworkConfig(container).EndpointsConfig[`test`].MacAddress).To(BeEmpty())
+				// the inspected container info must be left untouched
+				Expect(container.ContainerInfo().NetworkSettings.Networks[`test`].MacAddress).To(Equal("02:42:ac:11:00:02"))
+			})
+			It(`should keep it when the API version is 1.44 or higher`, func() {
+				newDocker, _ := cli.NewClientWithOpts(
+					cli.WithHost(mockServer.URL()),
+					cli.WithHTTPClient(mockServer.HTTPTestServer.Client()),
+					cli.WithVersion("1.44"))
+				client := dockerClient{api: newDocker}
+
+				Expect(client.GetNetworkConfig(endpointsWithMac()).EndpointsConfig[`test`].MacAddress).To(Equal("02:42:ac:11:00:02"))
+			})
+		})
 	})
 })
 
