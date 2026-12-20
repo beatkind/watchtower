@@ -1,6 +1,7 @@
 package actions_test
 
 import (
+	"errors"
 	"time"
 
 	"github.com/beatkind/watchtower/internal/actions"
@@ -468,5 +469,68 @@ var _ = Describe("the update action", func() {
 
 		})
 
+	})
+
+	When("watchtower updates itself", func() {
+		watchtowerContainer := func(id string, running bool, created time.Time) types.Container {
+			return CreateMockContainerWithConfig(
+				id,
+				"/watchtower",
+				"watchtower:latest",
+				running,
+				false,
+				created,
+				&dockerContainer.Config{
+					Labels: map[string]string{
+						"com.centurylinklabs.watchtower": "true",
+					},
+					ExposedPorts: map[nat.Port]struct{}{},
+				})
+		}
+		newTestData := func(startErr error, createdID types.ContainerID) *TestData {
+			return &TestData{
+				StartContainerError: startErr,
+				CreatedContainerID:  createdID,
+				Containers: []types.Container{
+					watchtowerContainer("watchtower-old", true, time.Now().AddDate(0, 0, -1)),
+				},
+				LookupOnlyContainers: []types.Container{
+					watchtowerContainer("watchtower-new", false, time.Now()),
+				},
+			}
+		}
+
+		It("should only rename the running instance to a temporary name when the new one starts", func() {
+			data := newTestData(nil, "watchtower-new")
+			client := CreateMockClient(data, false, false)
+			report, err := actions.Update(client, types.UpdateParams{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(report.Failed()).To(BeEmpty())
+			Expect(data.RenamedTo).To(HaveLen(1))
+			Expect(data.RenamedTo[0]).NotTo(Equal("watchtower"))
+			Expect(data.StoppedContainers).To(BeEmpty())
+		})
+
+		It("should remove the new container and restore the original name when the new one fails to start", func() {
+			data := newTestData(errors.New("port is already allocated"), "watchtower-new")
+			client := CreateMockClient(data, false, false)
+			report, err := actions.Update(client, types.UpdateParams{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(report.Failed()).To(HaveLen(1))
+			Expect(data.RenamedTo).To(HaveLen(2))
+			Expect(data.RenamedTo[1]).To(Equal("watchtower"))
+			Expect(data.StoppedContainers).To(HaveLen(1))
+		})
+
+		It("should restore the original name even if no container was created", func() {
+			data := newTestData(errors.New("create failed"), "")
+			client := CreateMockClient(data, false, false)
+			report, err := actions.Update(client, types.UpdateParams{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(report.Failed()).To(HaveLen(1))
+			Expect(data.RenamedTo).To(HaveLen(2))
+			Expect(data.RenamedTo[1]).To(Equal("watchtower"))
+			Expect(data.StoppedContainers).To(BeEmpty())
+		})
 	})
 })

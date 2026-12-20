@@ -43,10 +43,21 @@ func CheckForMultipleWatchtowerInstances(client container.Client, cleanup bool, 
 	if scope != "" {
 		filter = filters.FilterByScope(scope, filter)
 	}
-	containers, err := client.ListContainers(filter)
+	allContainers, err := client.ListContainers(filter)
 
 	if err != nil {
 		return err
+	}
+
+	// Only consider running instances. When stopped containers are included (--include-stopped),
+	// the list may also contain watchtower containers in the "created" or "exited" state, e.g.
+	// leftovers of a failed self-update. Those must not be treated as the "latest" instance, as
+	// that would make the running instance stop itself.
+	containers := make([]types.Container, 0, len(allContainers))
+	for _, c := range allContainers {
+		if c.IsRunning() {
+			containers = append(containers, c)
+		}
 	}
 
 	if len(containers) <= 1 {

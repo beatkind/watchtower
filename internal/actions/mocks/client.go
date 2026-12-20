@@ -21,6 +21,16 @@ type TestData struct {
 	NameOfContainerToKeep   string
 	Containers              []t.Container
 	Staleness               map[string]bool
+	// StartContainerError, when set, is returned by StartContainer, together with CreatedContainerID
+	StartContainerError error
+	// CreatedContainerID is the ID returned by StartContainer
+	CreatedContainerID t.ContainerID
+	// RenamedTo records the names passed to RenameContainer, in order
+	RenamedTo []string
+	// LookupOnlyContainers can be resolved by GetContainer, but are not returned by ListContainers
+	LookupOnlyContainers []t.Container
+	// StoppedContainers records the names of containers passed to StopContainer, in order
+	StoppedContainers []string
 }
 
 // TriedToRemoveImage is a test helper function to check whether RemoveImageByID has been called
@@ -44,6 +54,7 @@ func (client MockClient) ListContainers(_ t.Filter) ([]t.Container, error) {
 
 // StopContainer is a mock method
 func (client MockClient) StopContainer(c t.Container, _ time.Duration) error {
+	client.TestData.StoppedContainers = append(client.TestData.StoppedContainers, c.Name())
 	if c.Name() == client.TestData.NameOfContainerToKeep {
 		return errors.New("tried to stop the instance we want to keep")
 	}
@@ -52,11 +63,12 @@ func (client MockClient) StopContainer(c t.Container, _ time.Duration) error {
 
 // StartContainer is a mock method
 func (client MockClient) StartContainer(_ t.Container) (t.ContainerID, error) {
-	return "", nil
+	return client.TestData.CreatedContainerID, client.TestData.StartContainerError
 }
 
 // RenameContainer is a mock method
-func (client MockClient) RenameContainer(_ t.Container, _ string) error {
+func (client MockClient) RenameContainer(_ t.Container, newName string) error {
+	client.TestData.RenamedTo = append(client.TestData.RenamedTo, newName)
 	return nil
 }
 
@@ -67,7 +79,12 @@ func (client MockClient) RemoveImageByID(_ t.ImageID) error {
 }
 
 // GetContainer is a mock method
-func (client MockClient) GetContainer(_ t.ContainerID) (t.Container, error) {
+func (client MockClient) GetContainer(id t.ContainerID) (t.Container, error) {
+	for _, c := range append(client.TestData.Containers, client.TestData.LookupOnlyContainers...) {
+		if c.ID() == id {
+			return c, nil
+		}
+	}
 	return client.TestData.Containers[0], nil
 }
 
