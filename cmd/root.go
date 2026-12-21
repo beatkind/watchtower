@@ -311,21 +311,26 @@ func writeStartupMessage(c *cobra.Command, sched time.Time, filtering string) {
 	}
 }
 
+// newScheduler returns a cron scheduler that keeps the robfig/cron v1
+// behaviour: specs start with a seconds field (day-of-week optional),
+// descriptors such as "@every 1h" are accepted, and a panic in a scheduled
+// run is recovered and logged.
+func newScheduler() *cron.Cron {
+	return cron.New(
+		cron.WithParser(cron.NewParser(
+			cron.Second|cron.Minute|cron.Hour|cron.Dom|cron.Month|cron.DowOptional|cron.Descriptor,
+		)),
+		cron.WithChain(cron.Recover(cron.PrintfLogger(log.StandardLogger()))),
+	)
+}
+
 func runUpgradesOnSchedule(c *cobra.Command, filter t.Filter, filtering string, lock chan bool) error {
 	if lock == nil {
 		lock = make(chan bool, 1)
 		lock <- true
 	}
 
-	// Keep the robfig/cron v1 behaviour: specs start with a seconds field
-	// (day-of-week optional), descriptors such as "@every 1h" are accepted,
-	// and a panic in a scheduled run is recovered and logged.
-	scheduler := cron.New(
-		cron.WithParser(cron.NewParser(
-			cron.Second|cron.Minute|cron.Hour|cron.Dom|cron.Month|cron.DowOptional|cron.Descriptor,
-		)),
-		cron.WithChain(cron.Recover(cron.PrintfLogger(log.StandardLogger()))),
-	)
+	scheduler := newScheduler()
 	_, err := scheduler.AddFunc(
 		scheduleSpec,
 		func() {
