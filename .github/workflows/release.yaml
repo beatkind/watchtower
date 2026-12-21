@@ -70,6 +70,8 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
@@ -77,32 +79,3 @@ jobs:
           args: release --clean --verbose
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Enable experimental docker features
-        run: |
-          mkdir -p ~/.docker/ && \
-          echo '{"experimental": "enabled"}' > ~/.docker/config.json
-      - name: Create manifest for version
-        run: |
-          export DH_TAG=$(git tag --points-at HEAD | sed 's/^v*//')
-          docker manifest create \
-            beatkind/watchtower:$DH_TAG \
-            beatkind/watchtower:amd64-$DH_TAG \
-            beatkind/watchtower:i386-$DH_TAG \
-            beatkind/watchtower:armhf-$DH_TAG \
-            beatkind/watchtower:arm64v8-$DH_TAG
-      - name: Create manifest for latest
-        run: |
-          docker manifest create \
-            beatkind/watchtower:latest \
-            beatkind/watchtower:amd64-latest \
-            beatkind/watchtower:i386-latest \
-            beatkind/watchtower:armhf-latest \
-            beatkind/watchtower:arm64v8-latest
-      - name: Push manifests to Dockerhub
-        env:
-          DOCKER_USER: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKER_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: |
-          docker login -u $DOCKER_USER -p $DOCKER_TOKEN && \
-            docker manifest push beatkind/watchtower:$(echo $TAG | sed 's/^v*//') && \
-            docker manifest push beatkind/watchtower:latest

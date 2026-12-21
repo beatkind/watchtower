@@ -25,44 +25,54 @@ archives:
         formats: [zip]
     files:
       - LICENSE.md
-dockers:
-  -
-    use: buildx
-    build_flag_templates: [ "--platform=linux/amd64" ]
-    goos: linux
-    goarch: amd64
-    goarm: ''
+dockers_v2:
+  # Multi-arch image: beatkind/watchtower:<version> and :latest
+  - id: watchtower
     dockerfile: dockerfiles/Dockerfile
-    image_templates:
-      - beatkind/watchtower:amd64-{{ .Version }}
-      - beatkind/watchtower:amd64-latest
-  - 
-    use: buildx
-    build_flag_templates: [ "--platform=linux/386" ]
-    goos: linux
-    goarch: 386
-    goarm: ''
+    images:
+      - beatkind/watchtower
+    tags:
+      - "{{ .Version }}"
+      - latest
+    platforms:
+      - linux/amd64
+      - linux/386
+      - linux/arm/v6
+      - linux/arm64
+  # Per-arch tags kept for users who pin them (e.g. amd64-latest)
+  - id: watchtower-amd64
     dockerfile: dockerfiles/Dockerfile
-    image_templates:
-      - beatkind/watchtower:i386-{{ .Version }}
-      - beatkind/watchtower:i386-latest
-  - 
-    use: buildx
-    build_flag_templates: [ "--platform=linux/arm/v6" ]
-    goos: linux
-    goarch: arm
-    goarm: 6
+    images:
+      - beatkind/watchtower
+    tags:
+      - "amd64-{{ .Version }}"
+      - amd64-latest
+    platforms:
+      - linux/amd64
+  - id: watchtower-i386
     dockerfile: dockerfiles/Dockerfile
-    image_templates:
-      - beatkind/watchtower:armhf-{{ .Version }}
-      - beatkind/watchtower:armhf-latest
-  - 
-    use: buildx
-    build_flag_templates: [ "--platform=linux/arm64/v8" ]
-    goos: linux
-    goarch: arm64
-    goarm: ''
+    images:
+      - beatkind/watchtower
+    tags:
+      - "i386-{{ .Version }}"
+      - i386-latest
+    platforms:
+      - linux/386
+  - id: watchtower-armhf
     dockerfile: dockerfiles/Dockerfile
-    image_templates:
-      - beatkind/watchtower:arm64v8-{{ .Version }}
-      - beatkind/watchtower:arm64v8-latest
+    images:
+      - beatkind/watchtower
+    tags:
+      - "armhf-{{ .Version }}"
+      - armhf-latest
+    platforms:
+      - linux/arm/v6
+  - id: watchtower-arm64v8
+    dockerfile: dockerfiles/Dockerfile
+    images:
+      - beatkind/watchtower
+    tags:
+      - "arm64v8-{{ .Version }}"
+      - arm64v8-latest
+    platforms:
+      - linux/arm64
