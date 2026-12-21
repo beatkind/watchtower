@@ -35,6 +35,9 @@ jobs:
           - macos-latest
           - windows-latest
     runs-on: ${{ matrix.platform }}
+    # macOS arm64 runners are capacity constrained and jobs can fail with
+    # "not acquired by Runner" before they start. Don't let that block CI.
+    continue-on-error: ${{ startsWith(matrix.platform, 'macos') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
