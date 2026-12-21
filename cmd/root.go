@@ -22,7 +22,7 @@ import (
 	"github.com/beatkind/watchtower/v2/pkg/metrics"
 	"github.com/beatkind/watchtower/v2/pkg/notifications"
 	t "github.com/beatkind/watchtower/v2/pkg/types"
-	"github.com/robfig/cron"
+	"github.com/robfig/cron/v3"
 	log "github.com/sirupsen/logrus"
 
 	"github.com/spf13/cobra"
@@ -317,8 +317,16 @@ func runUpgradesOnSchedule(c *cobra.Command, filter t.Filter, filtering string, 
 		lock <- true
 	}
 
-	scheduler := cron.New()
-	err := scheduler.AddFunc(
+	// Keep the robfig/cron v1 behaviour: specs start with a seconds field
+	// (day-of-week optional), descriptors such as "@every 1h" are accepted,
+	// and a panic in a scheduled run is recovered and logged.
+	scheduler := cron.New(
+		cron.WithParser(cron.NewParser(
+			cron.Second|cron.Minute|cron.Hour|cron.Dom|cron.Month|cron.DowOptional|cron.Descriptor,
+		)),
+		cron.WithChain(cron.Recover(cron.PrintfLogger(log.StandardLogger()))),
+	)
+	_, err := scheduler.AddFunc(
 		scheduleSpec,
 		func() {
 			select {
