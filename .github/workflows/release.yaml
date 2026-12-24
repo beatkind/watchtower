@@ -32,12 +32,29 @@ jobs:
           - 1.27.x
         platform:
           - ubuntu-latest
-          - macos-latest
           - windows-latest
     runs-on: ${{ matrix.platform }}
-    # macOS arm64 runners are capacity constrained and jobs can fail with
-    # "not acquired by Runner" before they start. Don't let that block CI.
-    continue-on-error: ${{ startsWith(matrix.platform, 'macos') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+      - name: Run tests
+        run: |
+          go test ./... -coverprofile coverage.out
+
+  # macOS arm64 hosted runners are capacity constrained, and GitHub cancels
+  # the job when no runner picks it up. That shows as "cancelled", which
+  # continue-on-error doesn't cover, so macOS runs as its own job that no
+  # other job needs.
+  test-macos:
+    name: Test (1.27.x, macos-latest, optional)
+    runs-on: macos-latest
+    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v7
