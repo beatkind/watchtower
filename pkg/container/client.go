@@ -234,7 +234,7 @@ func (client dockerClient) GetNetworkConfig(c t.Container) *network.NetworkingCo
 	// MacAddress reported by inspect is runtime state rather than user configuration, and
 	// passing it back makes the docker client refuse to create the container with
 	// "specify mac-address per network requires API version 1.44".
-	stripMacAddress := versions.LessThan(client.api.ClientVersion(), "1.44")
+	supportsEndpointMac := !versions.LessThan(client.api.ClientVersion(), "1.44")
 
 	for name, original := range c.ContainerInfo().NetworkSettings.Networks {
 		if original == nil {
@@ -245,8 +245,12 @@ func (client dockerClient) GetNetworkConfig(c t.Container) *network.NetworkingCo
 		ep := original.Copy()
 		config.EndpointsConfig[name] = ep
 
-		if stripMacAddress {
-			ep.MacAddress = ""
+		// The MacAddress reported per endpoint is the address in use, which docker may have
+		// generated. Only carry over an address the user configured, so a generated one is
+		// not pinned (it would clash with the old container during a self-update).
+		ep.MacAddress = ""
+		if supportsEndpointMac {
+			ep.MacAddress = configuredMacAddress(c, name)
 		}
 
 		aliases := make([]string, 0, len(ep.Aliases))
@@ -265,6 +269,36 @@ func (client dockerClient) GetNetworkConfig(c t.Container) *network.NetworkingCo
 	return config
 }
 
+// mainNetworkName returns the name of the network the container's network mode attaches it
+// to, or an empty string for modes without an endpoint of their own (host, none, container).
+func mainNetworkName(hostConfig *container.HostConfig) string {
+	if hostConfig == nil {
+		return ""
+	}
+	switch mode := hostConfig.NetworkMode; {
+	case mode.IsDefault():
+		return network.NetworkBridge
+	case mode.IsBridge(), mode.IsUserDefined():
+		return mode.NetworkName()
+	default:
+		return ""
+	}
+}
+
+// configuredMacAddress returns the MAC address the user configured for the given network
+// of the container, or an empty string if there is none or it can not be determined.
+//
+// Inspect reports the configured MAC address of the container's main network in the
+// deprecated Config.MacAddress field (for API versions below 1.52). For other networks,
+// inspect does not tell a configured address apart from a generated one.
+func configuredMacAddress(c t.Container, networkName string) string {
+	info := c.ContainerInfo()
+	if info.Config == nil || networkName == "" || networkName != mainNetworkName(info.HostConfig) {
+		return ""
+	}
+	return info.Config.MacAddress //nolint:staticcheck // deprecated, but the only place inspect reports the configured address
+}
+
 func (client dockerClient) StartContainer(c t.Container) (t.ContainerID, error) {
 	bg := context.Background()
 	config := c.GetCreateConfig()
@@ -278,8 +312,15 @@ func (client dockerClient) StartContainer(c t.Container) (t.ContainerID, error) 
 
 	// simpleNetworkConfig is a networkConfig with only 1 network.
 	// see: https://github.com/docker/docker/issues/29265
+	// The main network is preferred, as its MAC address is only kept when it is passed on create.
 	simpleNetworkConfig := func() *network.NetworkingConfig {
 		oneEndpoint := make(map[string]*network.EndpointSettings)
+		if name := mainNetworkName(hostConfig); name != "" {
+			if v, found := networkConfig.EndpointsConfig[name]; found {
+				oneEndpoint[name] = v
+				return &network.NetworkingConfig{EndpointsConfig: oneEndpoint}
+			}
+		}
 		for k, v := range networkConfig.EndpointsConfig {
 			oneEndpoint[k] = v
 			// we only need 1
@@ -301,14 +342,13 @@ func (client dockerClient) StartContainer(c t.Container) (t.ContainerID, error) 
 
 	if !(hostConfig.NetworkMode.IsHost()) {
 
-		for k := range simpleNetworkConfig.EndpointsConfig {
-			err = client.api.NetworkDisconnect(bg, k, createdContainer.ID, true)
-			if err != nil {
-				return createdContainerID, err
-			}
-		}
-
+		// The network passed on create is already connected. Disconnecting and connecting it
+		// again would make the daemon drop the requested MAC address before the container
+		// is started, so only the remaining networks are connected here.
 		for k, v := range networkConfig.EndpointsConfig {
+			if _, connected := simpleNetworkConfig.EndpointsConfig[k]; connected {
+				continue
+			}
 			err = client.api.NetworkConnect(bg, k, createdContainer.ID, v)
 			if err != nil {
 				return createdContainerID, err
