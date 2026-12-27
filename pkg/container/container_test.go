@@ -1,6 +1,8 @@
 package container
 
 import (
+	"encoding/json"
+
 	"github.com/beatkind/watchtower/v2/pkg/types"
 	dockerContainer "github.com/docker/docker/api/types/container"
 	"github.com/docker/go-connections/nat"
@@ -152,6 +154,39 @@ var _ = Describe("the container", func() {
 					StartPeriod: 10,
 					Retries:     2,
 				}))
+			})
+		})
+	})
+	Describe("GetCreateConfig exposed ports", func() {
+		// The ports are compared as the JSON that is sent to the docker API
+		exposedPortsJSON := func(c *Container) string {
+			ports, err := json.Marshal(c.GetCreateConfig().ExposedPorts)
+			Expect(err).NotTo(HaveOccurred())
+			return string(ports)
+		}
+		When("a port is exposed by both the image and the container", func() {
+			It("should only keep the ports that the image does not expose", func() {
+				c := MockContainer(
+					WithImageExposedPorts("80/tcp", "53/udp"),
+					WithExposedPorts("80/tcp", "53/udp", "53/tcp", "9000/tcp"),
+				)
+				Expect(exposedPortsJSON(c)).To(MatchJSON(`{"53/tcp": {}, "9000/tcp": {}}`))
+			})
+		})
+		When("a port exposed by the image is published", func() {
+			It("should keep the port", func() {
+				c := MockContainer(
+					WithImageExposedPorts("80/tcp", "443/tcp"),
+					WithExposedPorts("80/tcp", "443/tcp"),
+					WithPortBindings("80/tcp"),
+				)
+				Expect(exposedPortsJSON(c)).To(MatchJSON(`{"80/tcp": {}}`))
+			})
+		})
+		When("a published port is missing from the exposed ports", func() {
+			It("should add the port", func() {
+				c := MockContainer(WithExposedPorts(), WithPortBindings("53/udp"))
+				Expect(exposedPortsJSON(c)).To(MatchJSON(`{"53/udp": {}}`))
 			})
 		})
 	})

@@ -42,6 +42,24 @@ func WithPortBindings(portBindingSources ...string) MockContainerUpdate {
 	}
 }
 
+func WithExposedPorts(ports ...string) MockContainerUpdate {
+	return func(c *dockerContainer.InspectResponse, i *image.InspectResponse) {
+		c.Config.ExposedPorts = nat.PortSet{}
+		for _, port := range ports {
+			c.Config.ExposedPorts[nat.Port(port)] = struct{}{}
+		}
+	}
+}
+
+func WithImageExposedPorts(ports ...string) MockContainerUpdate {
+	return func(c *dockerContainer.InspectResponse, i *image.InspectResponse) {
+		i.Config.ExposedPorts = map[string]struct{}{}
+		for _, port := range ports {
+			i.Config.ExposedPorts[port] = struct{}{}
+		}
+	}
+}
+
 func WithImageName(name string) MockContainerUpdate {
 	return func(c *dockerContainer.InspectResponse, i *image.InspectResponse) {
 		c.Config.Image = name
