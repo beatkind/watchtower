@@ -188,6 +188,16 @@ Environment Variable: DOCKER_API_VERSION
              Default: "1.44"
 ```
 
+!!! note "Fixed MAC addresses"
+    Watchtower keeps a MAC address you set for a container (for example with `--mac-address` or
+    `mac_address` in Docker Compose) when it recreates the container. This has two limits:
+
+    - It only works with an API version from 1.44 up to 1.51. From API version 1.52 on, Docker
+      no longer reports which MAC address was set, so the new container gets a generated one.
+      Keep the default of 1.44 if your containers use a fixed MAC address.
+    - It only covers the container's main network, the one given by its network mode. A MAC
+      address set on any other network the container is connected to is not kept.
+
 ## Include restarting
 
 Will also include restarting containers.
