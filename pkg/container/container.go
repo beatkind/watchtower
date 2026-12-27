@@ -11,9 +11,9 @@ import (
 	wt "github.com/beatkind/watchtower/v2/pkg/types"
 	"github.com/sirupsen/logrus"
 
-	dockercontainer "github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/go-connections/nat"
+	dockercontainer "github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/image"
+	"github.com/moby/moby/api/types/network"
 )
 
 // NewContainer returns a new Container instance instantiated with the
@@ -31,6 +31,7 @@ type Container struct {
 	Stale              bool
 
 	containerInfo *dockercontainer.InspectResponse
+	configuredMac network.HardwareAddr
 	imageInfo     *image.InspectResponse
 }
 
@@ -52,6 +53,12 @@ func (c *Container) SetLinkedToRestarting(value bool) {
 // SetStale implements sets the Stale field for the container
 func (c *Container) SetStale(value bool) {
 	c.Stale = value
+}
+
+// ConfiguredMacAddress returns the MAC address that the user configured for the container's
+// main network, or nil if there is none
+func (c Container) ConfiguredMacAddress() network.HardwareAddr {
+	return c.configuredMac
 }
 
 // ContainerInfo fetches JSON info for the container
@@ -360,7 +367,7 @@ func (c Container) GetCreateConfig() *dockercontainer.Config {
 
 	// subtract ports exposed in image from container
 	for k := range config.ExposedPorts {
-		if _, ok := imageConfig.ExposedPorts[string(k)]; ok {
+		if _, ok := imageConfig.ExposedPorts[k.String()]; ok {
 			delete(config.ExposedPorts, k)
 		}
 	}
@@ -422,7 +429,7 @@ func (c Container) VerifyConfiguration() error {
 	// Instead of returning an error here, we just create an empty map
 	// This should allow for updating containers where the exposed ports are missing
 	if len(hostConfig.PortBindings) > 0 && containerConfig.ExposedPorts == nil {
-		containerConfig.ExposedPorts = make(map[nat.Port]struct{})
+		containerConfig.ExposedPorts = make(network.PortSet)
 	}
 
 	return nil

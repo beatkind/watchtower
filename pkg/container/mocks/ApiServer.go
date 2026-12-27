@@ -13,9 +13,9 @@ import (
 
 	t "github.com/beatkind/watchtower/v2/pkg/types"
 
-	dockerContainer "github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	dockerImage "github.com/docker/docker/api/types/image"
+	dockerContainer "github.com/moby/moby/api/types/container"
+	dockerImage "github.com/moby/moby/api/types/image"
+	"github.com/moby/moby/client"
 	O "github.com/onsi/gomega"
 	"github.com/onsi/gomega/ghttp"
 )
@@ -64,8 +64,8 @@ func GetContainerHandlers(containerRefs ...*ContainerRef) []http.HandlerFunc {
 	return handlers
 }
 
-func createFilterArgs(statuses []string) filters.Args {
-	args := filters.NewArgs()
+func createFilterArgs(statuses []string) client.Filters {
+	args := make(client.Filters)
 	for _, status := range statuses {
 		args.Add("status", status)
 	}
@@ -183,7 +183,7 @@ func GetImageHandler(imageInfo *dockerImage.InspectResponse) http.HandlerFunc {
 // ListContainersHandler mocks the GET containers/json endpoint, filtering the returned containers based on statuses
 func ListContainersHandler(statuses ...string) http.HandlerFunc {
 	filterArgs := createFilterArgs(statuses)
-	bytes, err := filterArgs.MarshalJSON()
+	bytes, err := json.Marshal(filterArgs)
 	O.ExpectWithOffset(1, err).ShouldNot(O.HaveOccurred())
 	query := url.Values{
 		"filters": []string{string(bytes)},
@@ -194,17 +194,15 @@ func ListContainersHandler(statuses ...string) http.HandlerFunc {
 	)
 }
 
-func respondWithFilteredContainers(filters filters.Args) http.HandlerFunc {
+func respondWithFilteredContainers(filters client.Filters) http.HandlerFunc {
 	containersJSON, err := getMockJSONFile("./mocks/data/containers.json")
 	O.ExpectWithOffset(2, err).ShouldNot(O.HaveOccurred())
 	var filteredContainers []dockerContainer.Summary
 	var containers []dockerContainer.Summary
 	O.ExpectWithOffset(2, json.Unmarshal(containersJSON, &containers)).To(O.Succeed())
 	for _, v := range containers {
-		for _, key := range filters.Get("status") {
-			if v.State == key {
-				filteredContainers = append(filteredContainers, v)
-			}
+		if filters["status"][string(v.State)] {
+			filteredContainers = append(filteredContainers, v)
 		}
 	}
 

@@ -8,28 +8,26 @@ import (
 
 	"github.com/beatkind/watchtower/v2/pkg/container"
 	wt "github.com/beatkind/watchtower/v2/pkg/types"
-	dockerContainer "github.com/docker/docker/api/types/container"
-	dockerImage "github.com/docker/docker/api/types/image"
-	"github.com/docker/go-connections/nat"
+	dockerContainer "github.com/moby/moby/api/types/container"
+	dockerImage "github.com/moby/moby/api/types/image"
+	"github.com/moby/moby/api/types/network"
 )
 
 // CreateMockContainer creates a container substitute valid for testing
 func CreateMockContainer(id string, name string, image string, created time.Time) wt.Container {
 	content := dockerContainer.InspectResponse{
-		ContainerJSONBase: &dockerContainer.ContainerJSONBase{
-			ID:      id,
-			Image:   image,
-			Name:    name,
-			State:   &dockerContainer.State{Running: true},
-			Created: created.String(),
-			HostConfig: &dockerContainer.HostConfig{
-				PortBindings: map[nat.Port][]nat.PortBinding{},
-			},
+		ID:      id,
+		Image:   image,
+		Name:    name,
+		State:   &dockerContainer.State{Running: true},
+		Created: created.String(),
+		HostConfig: &dockerContainer.HostConfig{
+			PortBindings: network.PortMap{},
 		},
 		Config: &dockerContainer.Config{
 			Image:        image,
 			Labels:       make(map[string]string),
-			ExposedPorts: map[nat.Port]struct{}{},
+			ExposedPorts: network.PortSet{},
 		},
 	}
 	return container.NewContainer(
@@ -56,12 +54,10 @@ func CreateMockContainerWithImageInfo(id string, name string, image string, crea
 // CreateMockContainerWithImageInfoP should only be used for testing
 func CreateMockContainerWithImageInfoP(id string, name string, image string, created time.Time, imageInfo *dockerImage.InspectResponse) wt.Container {
 	content := dockerContainer.InspectResponse{
-		ContainerJSONBase: &dockerContainer.ContainerJSONBase{
-			ID:      id,
-			Image:   image,
-			Name:    name,
-			Created: created.String(),
-		},
+		ID:      id,
+		Image:   image,
+		Name:    name,
+		Created: created.String(),
 		Config: &dockerContainer.Config{
 			Image:  image,
 			Labels: make(map[string]string),
@@ -83,18 +79,16 @@ func CreateMockContainerWithDigest(id string, name string, image string, created
 // CreateMockContainerWithConfig creates a container substitute valid for testing
 func CreateMockContainerWithConfig(id string, name string, image string, running bool, restarting bool, created time.Time, config *dockerContainer.Config) wt.Container {
 	content := dockerContainer.InspectResponse{
-		ContainerJSONBase: &dockerContainer.ContainerJSONBase{
-			ID:    id,
-			Image: image,
-			Name:  name,
-			State: &dockerContainer.State{
-				Running:    running,
-				Restarting: restarting,
-			},
-			Created: created.String(),
-			HostConfig: &dockerContainer.HostConfig{
-				PortBindings: map[nat.Port][]nat.PortBinding{},
-			},
+		ID:    id,
+		Image: image,
+		Name:  name,
+		State: &dockerContainer.State{
+			Running:    running,
+			Restarting: restarting,
+		},
+		Created: created.String(),
+		HostConfig: &dockerContainer.HostConfig{
+			PortBindings: network.PortMap{},
 		},
 		Config: config,
 	}
@@ -123,14 +117,12 @@ func CreateContainerForProgress(index int, idPrefix int, nameFormat string) (wt.
 // CreateMockContainerWithLinks should only be used for testing
 func CreateMockContainerWithLinks(id string, name string, image string, created time.Time, links []string, imageInfo *dockerImage.InspectResponse) wt.Container {
 	content := dockerContainer.InspectResponse{
-		ContainerJSONBase: &dockerContainer.ContainerJSONBase{
-			ID:      id,
-			Image:   image,
-			Name:    name,
-			Created: created.String(),
-			HostConfig: &dockerContainer.HostConfig{
-				Links: links,
-			},
+		ID:      id,
+		Image:   image,
+		Name:    name,
+		Created: created.String(),
+		HostConfig: &dockerContainer.HostConfig{
+			Links: links,
 		},
 		Config: &dockerContainer.Config{
 			Image:  image,

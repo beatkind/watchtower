@@ -3,8 +3,9 @@ package types
 import (
 	"strings"
 
-	dockerContainer "github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/image"
+	dockerContainer "github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/image"
+	"github.com/moby/moby/api/types/network"
 )
 
 // ImageID is a hash string representing a container image
@@ -45,6 +46,7 @@ func shortID(longID string) string {
 // Container is a docker container running an image
 type Container interface {
 	ContainerInfo() *dockerContainer.InspectResponse
+	ConfiguredMacAddress() network.HardwareAddr
 	ID() ContainerID
 	IsRunning() bool
 	Name() string

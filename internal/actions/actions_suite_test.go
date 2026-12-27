@@ -8,7 +8,7 @@ import (
 
 	"github.com/beatkind/watchtower/v2/internal/actions"
 	"github.com/beatkind/watchtower/v2/pkg/types"
-	dockerContainer "github.com/docker/docker/api/types/container"
+	dockerContainer "github.com/moby/moby/api/types/container"
 
 	. "github.com/beatkind/watchtower/v2/internal/actions/mocks"
 	. "github.com/onsi/ginkgo/v2"
