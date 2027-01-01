@@ -11,7 +11,7 @@ require (
 	github.com/docker/go-connections v0.8.2
 	github.com/moby/docker-image-spec v1.3.1
 	github.com/onsi/ginkgo/v2 v2.40.4
-	github.com/onsi/gomega v1.47.5
+	github.com/onsi/gomega v1.47.8
 	github.com/prometheus/client_golang v1.25.0
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/sirupsen/logrus v1.10.2
