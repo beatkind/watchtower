@@ -1,6 +1,7 @@
 name: Stale
 
-# Replaces the archived Probot Stale app (.github/stale.yml) with the same settings.
+# Replaces the archived Probot Stale app (.github/stale.yml) with the same settings, except that
+# stale items are closed after 14 days instead of 7.
 # "bug" and "help wanted" are this repo's labels; the others came from the upstream config.
 on:
   schedule:
@@ -19,7 +20,7 @@ jobs:
       - uses: actions/stale@v11
         with:
           days-before-stale: 60
-          days-before-close: 7
+          days-before-close: 14
           exempt-all-milestones: true
           exempt-issue-labels: "bug,help wanted,Public Service Announcement,Do not close,Type: Bug,Type: Security"
           exempt-pr-labels: "bug,help wanted,Public Service Announcement,Do not close,Type: Bug,Type: Security"
