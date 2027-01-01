@@ -3,7 +3,7 @@ package container
 import (
 	"time"
 
-	"github.com/docker/docker/api/types/network"
+	"github.com/moby/moby/api/types/network"
 
 	"github.com/beatkind/watchtower/v2/internal/util"
 	"github.com/beatkind/watchtower/v2/pkg/container/mocks"
@@ -11,9 +11,8 @@ import (
 	t "github.com/beatkind/watchtower/v2/pkg/types"
 
 	cerrdefs "github.com/containerd/errdefs"
-	"github.com/docker/docker/api/types/backend"
-	dockerContainer "github.com/docker/docker/api/types/container"
-	cli "github.com/docker/docker/client"
+	dockerContainer "github.com/moby/moby/api/types/container"
+	cli "github.com/moby/moby/client"
 	"github.com/onsi/gomega/gbytes"
 	"github.com/onsi/gomega/ghttp"
 	"github.com/sirupsen/logrus"
@@ -34,9 +33,11 @@ var _ = Describe("the client", func() {
 	var mockServer *ghttp.Server
 	BeforeEach(func() {
 		mockServer = ghttp.NewServer()
-		docker, _ = cli.NewClientWithOpts(
+		docker, _ = cli.New(
 			cli.WithHost(mockServer.URL()),
-			cli.WithHTTPClient(mockServer.HTTPTestServer.Client()))
+			cli.WithHTTPClient(mockServer.HTTPTestServer.Client()),
+			// Pinned like in production, which also avoids a version negotiation request
+			cli.WithAPIVersion("1.44"))
 	})
 	AfterEach(func() {
 		mockServer.Close()
@@ -253,6 +254,61 @@ var _ = Describe("the client", func() {
 			})
 		})
 	})
+	When("inspecting a container whose image is missing", func() {
+		It("should return the container without image info", func() {
+			container := MockContainer()
+			cid := container.ContainerInfo().ID
+			mockServer.AppendHandlers(
+				mocks.GetContainerHandler(cid, container.ContainerInfo()),
+				ghttp.RespondWithJSONEncoded(http.StatusNotFound, map[string]string{"message": "No such image: image"}),
+			)
+
+			found, err := dockerClient{api: docker}.GetContainer(t.ContainerID(cid))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(found.ID()).To(Equal(t.ContainerID(cid)))
+			Expect(found.HasImageInfo()).To(BeFalse())
+		})
+	})
+	When("renaming a container", func() {
+		It("should request the new name", func() {
+			container := MockContainer()
+			mockServer.AppendHandlers(ghttp.CombineHandlers(
+				ghttp.VerifyRequest(http.MethodPost, HaveSuffix("/containers/%s/rename", container.ID()), "name=new-name"),
+				ghttp.RespondWith(http.StatusNoContent, nil),
+			))
+
+			Expect(dockerClient{api: docker}.RenameContainer(container, "new-name")).To(Succeed())
+			Expect(mockServer.ReceivedRequests()).To(HaveLen(1))
+		})
+	})
+	Describe("HasNewImage", func() {
+		respondWithImage := func(id string) {
+			mockServer.AppendHandlers(ghttp.RespondWithJSONEncoded(http.StatusOK, map[string]string{"Id": id}))
+		}
+		It("should report an image with another ID as new", func() {
+			respondWithImage("new_image")
+			hasNew, latest, err := dockerClient{api: docker}.HasNewImage(context.Background(), MockContainer(WithImageName("prefix/imagename:latest")))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(hasNew).To(BeTrue())
+			Expect(latest).To(Equal(t.ImageID("new_image")))
+		})
+		It("should not report the image the container already uses", func() {
+			respondWithImage("image")
+			hasNew, latest, err := dockerClient{api: docker}.HasNewImage(context.Background(), MockContainer(WithImageName("prefix/imagename:latest")))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(hasNew).To(BeFalse())
+			Expect(latest).To(Equal(t.ImageID("image")))
+		})
+	})
+	Describe("configuredMacAddressFromRaw", func() {
+		It("should ignore an address that can not be parsed", func() {
+			resetLogrus, logbuf := captureLogrus(logrus.WarnLevel)
+			defer resetLogrus()
+
+			Expect(configuredMacAddressFromRaw([]byte(`{"Config":{"MacAddress":"invalid"}}`))).To(BeEmpty())
+			Eventually(logbuf).Should(gbytes.Say("Unable to read the configured MAC address"))
+		})
+	})
 	Describe(`ExecuteCommand`, func() {
 		When(`logging`, func() {
 			It("should include container id field", func() {
@@ -274,22 +330,21 @@ var _ = Describe("the client", func() {
 					// API.ContainerExecCreate
 					ghttp.CombineHandlers(
 						ghttp.VerifyRequest("POST", HaveSuffix("containers/%v/exec", containerID)),
-						ghttp.VerifyJSONRepresenting(dockerContainer.ExecOptions{
-							User:   user,
-							Detach: false,
-							Tty:    true,
+						ghttp.VerifyJSONRepresenting(dockerContainer.ExecCreateRequest{
+							User: user,
+							Tty:  true,
 							Cmd: []string{
 								"sh",
 								"-c",
 								cmd,
 							},
 						}),
-						ghttp.RespondWithJSONEncoded(http.StatusOK, dockerContainer.CommitResponse{ID: execID}),
+						ghttp.RespondWithJSONEncoded(http.StatusOK, dockerContainer.ExecCreateResponse{ID: execID}),
 					),
 					// API.ContainerExecStart
 					ghttp.CombineHandlers(
 						ghttp.VerifyRequest("POST", HaveSuffix("exec/%v/start", execID)),
-						ghttp.VerifyJSONRepresenting(dockerContainer.ExecStartOptions{
+						ghttp.VerifyJSONRepresenting(dockerContainer.ExecStartRequest{
 							Detach: false,
 							Tty:    true,
 						}),
@@ -298,11 +353,11 @@ var _ = Describe("the client", func() {
 					// API.ContainerExecInspect
 					ghttp.CombineHandlers(
 						ghttp.VerifyRequest("GET", HaveSuffix("exec/ex-exec-id/json")),
-						ghttp.RespondWithJSONEncoded(http.StatusOK, backend.ExecInspect{
+						ghttp.RespondWithJSONEncoded(http.StatusOK, dockerContainer.ExecInspectResponse{
 							ID:       execID,
 							Running:  false,
 							ExitCode: nil,
-							ProcessConfig: &backend.ExecProcessConfig{
+							ProcessConfig: &dockerContainer.ExecProcessConfig{
 								Entrypoint: "sh",
 								Arguments:  []string{"-c", cmd},
 								User:       user,
@@ -339,20 +394,20 @@ var _ = Describe("the client", func() {
 			})
 		})
 		When(`the endpoints report a MAC address`, func() {
-			const mac = "02:42:ac:11:00:02"
+			mac := network.HardwareAddr{0x02, 0x42, 0xac, 0x11, 0x00, 0x02}
 			clientWithVersion := func(version string) dockerClient {
-				api, _ := cli.NewClientWithOpts(
+				api, _ := cli.New(
 					cli.WithHost(mockServer.URL()),
 					cli.WithHTTPClient(mockServer.HTTPTestServer.Client()),
-					cli.WithVersion(version))
+					cli.WithAPIVersion(version))
 				return dockerClient{api: api}
 			}
 			// endpointsWithMac returns a container attached to the given networks, each reporting a MAC address.
 			// configuredMac is what inspect reports as the configured MAC address of the main network.
-			endpointsWithMac := func(mode dockerContainer.NetworkMode, configuredMac string, networks ...string) *Container {
+			endpointsWithMac := func(mode dockerContainer.NetworkMode, configuredMac network.HardwareAddr, networks ...string) *Container {
 				container := MockContainer(WithImageName("docker.io/prefix/imagename:latest"))
 				container.containerInfo.HostConfig.NetworkMode = mode
-				container.containerInfo.Config.MacAddress = configuredMac //nolint:staticcheck // deprecated, but still reported by inspect
+				container.configuredMac = configuredMac
 				endpoints := map[string]*network.EndpointSettings{}
 				for _, name := range networks {
 					endpoints[name] = &network.EndpointSettings{MacAddress: mac}
@@ -380,7 +435,7 @@ var _ = Describe("the client", func() {
 				}
 			})
 			It(`should drop an address that was generated by docker`, func() {
-				container := endpointsWithMac("test", "", "test")
+				container := endpointsWithMac("test", nil, "test")
 
 				Expect(clientWithVersion("1.44").GetNetworkConfig(container).EndpointsConfig[`test`].MacAddress).To(BeEmpty())
 			})
@@ -394,6 +449,115 @@ var _ = Describe("the client", func() {
 		})
 	})
 	Describe(`StartContainer`, func() {
+		// The requests are built from what inspect reports, so the raw JSON is compared to notice
+		// anything that gets lost in the SDK types
+		When(`recreating an inspected container`, func() {
+			const containerJSON = `{
+				"Id": "old_id",
+				"Name": "/web",
+				"Image": "sha256:image_id",
+				"State": {"Running": false},
+				"Config": {
+					"Image": "nginx:latest",
+					"MacAddress": "02:42:ac:11:00:02",
+					"ExposedPorts": {"80/tcp": {}, "53/udp": {}}
+				},
+				"HostConfig": {
+					"NetworkMode": "web",
+					"Dns": ["1.1.1.1", "2606:4700:4700::1111"],
+					"PortBindings": {
+						"80/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}],
+						"53/udp": [{"HostIp": "", "HostPort": "5353"}],
+						"443/tcp": [{"HostIp": "::1", "HostPort": "8443"}]
+					}
+				},
+				"NetworkSettings": {
+					"Networks": {
+						"web": {
+							"IPAMConfig": {"IPv4Address": "172.20.0.10"},
+							"Aliases": ["www"],
+							"MacAddress": "02:42:ac:11:00:02",
+							"Gateway": "172.20.0.1",
+							"IPAddress": "172.20.0.10",
+							"IPv6Gateway": "",
+							"GlobalIPv6Address": ""
+						}
+					}
+				}
+			}`
+			recreate := func(containerJSON string) (body map[string]map[string]any) {
+				mockServer.RouteToHandler(http.MethodGet, regexp.MustCompile(`/containers/old_id/json$`),
+					ghttp.RespondWith(http.StatusOK, containerJSON))
+				mockServer.RouteToHandler(http.MethodGet, regexp.MustCompile(`/images/sha256:image_id/json$`),
+					ghttp.RespondWith(http.StatusOK, `{"Id": "sha256:image_id", "Config": {"ExposedPorts": {"80/tcp": {}}}}`))
+				mockServer.RouteToHandler(http.MethodPost, regexp.MustCompile(`/containers/create$`),
+					func(w http.ResponseWriter, r *http.Request) {
+						request := map[string]json.RawMessage{}
+						Expect(json.NewDecoder(r.Body).Decode(&request)).To(Succeed())
+						body = map[string]map[string]any{"Config": {"ExposedPorts": request["ExposedPorts"]}}
+						for _, key := range []string{"HostConfig", "NetworkingConfig"} {
+							section := map[string]any{}
+							Expect(json.Unmarshal(request[key], &section)).To(Succeed())
+							body[key] = section
+						}
+						ghttp.RespondWithJSONEncoded(http.StatusCreated, dockerContainer.CreateResponse{ID: "new_id"})(w, r)
+					})
+
+				client := dockerClient{api: docker}
+				container, err := client.GetContainer("old_id")
+				Expect(err).NotTo(HaveOccurred())
+				_, err = client.StartContainer(container)
+				Expect(err).NotTo(HaveOccurred())
+				return body
+			}
+			endpoint := func(body map[string]map[string]any) map[string]any {
+				return body["NetworkingConfig"]["EndpointsConfig"].(map[string]any)["web"].(map[string]any)
+			}
+
+			It(`should keep the ports, DNS servers and network settings`, func() {
+				body := recreate(containerJSON)
+
+				Expect(json.Marshal(body["Config"]["ExposedPorts"])).To(MatchJSON(`{"80/tcp": {}, "53/udp": {}, "443/tcp": {}}`))
+				Expect(json.Marshal(body["HostConfig"]["PortBindings"])).To(MatchJSON(`{
+					"80/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}],
+					"53/udp": [{"HostIp": "", "HostPort": "5353"}],
+					"443/tcp": [{"HostIp": "::1", "HostPort": "8443"}]
+				}`))
+				Expect(body["HostConfig"]["Dns"]).To(ConsistOf("1.1.1.1", "2606:4700:4700::1111"))
+				Expect(json.Marshal(endpoint(body)["IPAMConfig"])).To(MatchJSON(`{"IPv4Address": "172.20.0.10"}`))
+				Expect(endpoint(body)["Aliases"]).To(ConsistOf("www"))
+			})
+			It(`should keep the configured MAC address`, func() {
+				Expect(endpoint(recreate(containerJSON))["MacAddress"]).To(Equal("02:42:ac:11:00:02"))
+			})
+			It(`should not pin a MAC address that was generated by docker`, func() {
+				generated := strings.Replace(containerJSON, `"MacAddress": "02:42:ac:11:00:02",`, ``, 1)
+				Expect(endpoint(recreate(generated))["MacAddress"]).To(BeEmpty())
+			})
+		})
+		When(`the old container was running`, func() {
+			It(`should start the new container`, func() {
+				container := MockContainer(
+					WithImageName("docker.io/prefix/imagename:latest"),
+					WithContainerState(dockerContainer.State{Running: true}))
+				container.containerInfo.NetworkSettings = &dockerContainer.NetworkSettings{}
+				mockServer.AppendHandlers(
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodPost, HaveSuffix("/containers/create")),
+						ghttp.RespondWithJSONEncoded(http.StatusCreated, dockerContainer.CreateResponse{ID: "new_id"}),
+					),
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodPost, HaveSuffix("/containers/new_id/start")),
+						ghttp.RespondWith(http.StatusNoContent, nil),
+					),
+				)
+
+				id, err := dockerClient{api: docker}.StartContainer(container)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(id).To(Equal(t.ContainerID("new_id")))
+				Expect(mockServer.ReceivedRequests()).To(HaveLen(2))
+			})
+		})
 		When(`the container is attached to several networks`, func() {
 			It(`should create it on the main network and only connect the other networks`, func() {
 				container := MockContainer(WithImageName("docker.io/prefix/imagename:latest"))

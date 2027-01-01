@@ -2,18 +2,17 @@ package container
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/api/types/versions"
-	sdkClient "github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	sdkClient "github.com/moby/moby/client"
+	"github.com/moby/moby/client/pkg/versions"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/net/context"
 
@@ -45,7 +44,7 @@ type Client interface {
 //   - DOCKER_TLS_VERIFY		whether to verify tls certificates
 //   - DOCKER_API_VERSION	the minimum docker api version to work with
 func NewClient(opts ClientOptions) Client {
-	cli, err := sdkClient.NewClientWithOpts(sdkClient.FromEnv)
+	cli, err := sdkClient.New(sdkClient.FromEnv)
 
 	if err != nil {
 		log.Fatalf("Error instantiating Docker client: %s", err)
@@ -112,7 +111,7 @@ func (client dockerClient) ListContainers(fn t.Filter) ([]t.Container, error) {
 	filter := client.createListFilter()
 	containers, err := client.api.ContainerList(
 		bg,
-		container.ListOptions{
+		sdkClient.ContainerListOptions{
 			Filters: filter,
 		})
 
@@ -120,7 +119,7 @@ func (client dockerClient) ListContainers(fn t.Filter) ([]t.Container, error) {
 		return nil, err
 	}
 
-	for _, runningContainer := range containers {
+	for _, runningContainer := range containers.Items {
 
 		c, err := client.GetContainer(t.ContainerID(runningContainer.ID))
 		if err != nil {
@@ -135,8 +134,8 @@ func (client dockerClient) ListContainers(fn t.Filter) ([]t.Container, error) {
 	return cs, nil
 }
 
-func (client dockerClient) createListFilter() filters.Args {
-	filterArgs := filters.NewArgs()
+func (client dockerClient) createListFilter() sdkClient.Filters {
+	filterArgs := make(sdkClient.Filters)
 	filterArgs.Add("status", "running")
 
 	if client.IncludeStopped {
@@ -154,14 +153,16 @@ func (client dockerClient) createListFilter() filters.Args {
 func (client dockerClient) GetContainer(containerID t.ContainerID) (t.Container, error) {
 	bg := context.Background()
 
-	containerInfo, err := client.api.ContainerInspect(bg, string(containerID))
+	inspected, err := client.api.ContainerInspect(bg, string(containerID), sdkClient.ContainerInspectOptions{})
 	if err != nil {
 		return &Container{}, err
 	}
+	containerInfo := inspected.Container
+	configuredMac := configuredMacAddressFromRaw(inspected.Raw)
 
 	netType, netContainerId, found := strings.Cut(string(containerInfo.HostConfig.NetworkMode), ":")
 	if found && netType == "container" {
-		parentContainer, err := client.api.ContainerInspect(bg, netContainerId)
+		parentContainer, err := client.api.ContainerInspect(bg, netContainerId, sdkClient.ContainerInspectOptions{})
 		if err != nil {
 			log.WithFields(map[string]interface{}{
 				"container":         containerInfo.Name,
@@ -171,17 +172,17 @@ func (client dockerClient) GetContainer(containerID t.ContainerID) (t.Container,
 
 		} else {
 			// Replace the container ID with a container name to allow it to reference the re-created network container
-			containerInfo.HostConfig.NetworkMode = container.NetworkMode(fmt.Sprintf("container:%s", parentContainer.Name))
+			containerInfo.HostConfig.NetworkMode = container.NetworkMode(fmt.Sprintf("container:%s", parentContainer.Container.Name))
 		}
 	}
 
 	imageInfo, err := client.api.ImageInspect(bg, containerInfo.Image)
 	if err != nil {
 		log.Warnf("Failed to retrieve container image info: %v", err)
-		return &Container{containerInfo: &containerInfo, imageInfo: nil}, nil
+		return &Container{containerInfo: &containerInfo, imageInfo: nil, configuredMac: configuredMac}, nil
 	}
 
-	return &Container{containerInfo: &containerInfo, imageInfo: &imageInfo}, nil
+	return &Container{containerInfo: &containerInfo, imageInfo: &imageInfo.InspectResponse, configuredMac: configuredMac}, nil
 }
 
 func (client dockerClient) StopContainer(c t.Container, timeout time.Duration) error {
@@ -196,7 +197,7 @@ func (client dockerClient) StopContainer(c t.Container, timeout time.Duration) e
 
 	if c.IsRunning() {
 		log.Infof("Stopping %s (%s) with %s", c.Name(), shortID, signal)
-		if err := client.api.ContainerKill(bg, idStr, signal); err != nil {
+		if _, err := client.api.ContainerKill(bg, idStr, sdkClient.ContainerKillOptions{Signal: signal}); err != nil {
 			return err
 		}
 	}
@@ -209,7 +210,7 @@ func (client dockerClient) StopContainer(c t.Container, timeout time.Duration) e
 	} else {
 		log.Debugf("Removing container %s", shortID)
 
-		if err := client.api.ContainerRemove(bg, idStr, container.RemoveOptions{Force: true, RemoveVolumes: client.RemoveVolumes}); err != nil {
+		if _, err := client.api.ContainerRemove(bg, idStr, sdkClient.ContainerRemoveOptions{Force: true, RemoveVolumes: client.RemoveVolumes}); err != nil {
 			if cerrdefs.IsNotFound(err) {
 				log.Debugf("Container %s not found, skipping removal.", shortID)
 				return nil
@@ -232,9 +233,8 @@ func (client dockerClient) GetNetworkConfig(c t.Container) *network.NetworkingCo
 	}
 
 	// Per-endpoint MAC addresses can only be set from API v1.44 on. On older daemons, the
-	// MacAddress reported by inspect is runtime state rather than user configuration, and
-	// passing it back makes the docker client refuse to create the container with
-	// "specify mac-address per network requires API version 1.44".
+	// MacAddress reported by inspect is runtime state rather than user configuration, and it
+	// is not a valid option when creating a container.
 	supportsEndpointMac := !versions.LessThan(client.api.ClientVersion(), "1.44")
 
 	for name, original := range c.ContainerInfo().NetworkSettings.Networks {
@@ -249,9 +249,11 @@ func (client dockerClient) GetNetworkConfig(c t.Container) *network.NetworkingCo
 		// The MacAddress reported per endpoint is the address in use, which docker may have
 		// generated. Only carry over an address the user configured, so a generated one is
 		// not pinned (it would clash with the old container during a self-update).
-		ep.MacAddress = ""
-		if supportsEndpointMac {
-			ep.MacAddress = configuredMacAddress(c, name)
+		ep.MacAddress = nil
+		if mac := configuredMacAddress(c, name); supportsEndpointMac {
+			ep.MacAddress = mac
+		} else if len(mac) > 0 {
+			log.Warnf("Unable to keep the MAC address %s of %s, as that requires docker API version 1.44 or later", mac, c.Name())
 		}
 
 		aliases := make([]string, 0, len(ep.Aliases))
@@ -287,17 +289,33 @@ func mainNetworkName(hostConfig *container.HostConfig) string {
 }
 
 // configuredMacAddress returns the MAC address the user configured for the given network
-// of the container, or an empty string if there is none or it can not be determined.
+// of the container, or nil if there is none or it can not be determined.
 //
-// Inspect reports the configured MAC address of the container's main network in the
-// deprecated Config.MacAddress field (for API versions below 1.52). For other networks,
-// inspect does not tell a configured address apart from a generated one.
-func configuredMacAddress(c t.Container, networkName string) string {
-	info := c.ContainerInfo()
-	if info.Config == nil || networkName == "" || networkName != mainNetworkName(info.HostConfig) {
-		return ""
+// Inspect only reports the configured MAC address of the container's main network. For other
+// networks, it does not tell a configured address apart from a generated one.
+func configuredMacAddress(c t.Container, networkName string) network.HardwareAddr {
+	if networkName == "" || networkName != mainNetworkName(c.ContainerInfo().HostConfig) {
+		return nil
 	}
-	return info.Config.MacAddress //nolint:staticcheck // deprecated, but the only place inspect reports the configured address
+	return c.ConfiguredMacAddress()
+}
+
+// configuredMacAddressFromRaw reads the MAC address the user configured for a container from
+// its raw inspect response, or returns nil if there is none.
+//
+// The docker API reports it in the deprecated Config.MacAddress field (for API versions
+// below 1.52), which is not part of the SDK types.
+func configuredMacAddressFromRaw(raw []byte) network.HardwareAddr {
+	var inspected struct {
+		Config struct {
+			MacAddress network.HardwareAddr
+		}
+	}
+	if err := json.Unmarshal(raw, &inspected); err != nil {
+		log.Warnf("Unable to read the configured MAC address: %v", err)
+		return nil
+	}
+	return inspected.Config.MacAddress
 }
 
 func (client dockerClient) StartContainer(c t.Container) (t.ContainerID, error) {
@@ -334,7 +352,12 @@ func (client dockerClient) StartContainer(c t.Container) (t.ContainerID, error) 
 
 	log.Infof("Creating %s", name)
 
-	createdContainer, err := client.api.ContainerCreate(bg, config, hostConfig, simpleNetworkConfig, nil, name)
+	createdContainer, err := client.api.ContainerCreate(bg, sdkClient.ContainerCreateOptions{
+		Config:           config,
+		HostConfig:       hostConfig,
+		NetworkingConfig: simpleNetworkConfig,
+		Name:             name,
+	})
 	if err != nil {
 		return "", err
 	}
@@ -350,7 +373,7 @@ func (client dockerClient) StartContainer(c t.Container) (t.ContainerID, error) 
 			if _, connected := simpleNetworkConfig.EndpointsConfig[k]; connected {
 				continue
 			}
-			err = client.api.NetworkConnect(bg, k, createdContainer.ID, v)
+			_, err = client.api.NetworkConnect(bg, k, sdkClient.NetworkConnectOptions{Container: createdContainer.ID, EndpointConfig: v})
 			if err != nil {
 				return createdContainerID, err
 			}
@@ -362,15 +385,15 @@ func (client dockerClient) StartContainer(c t.Container) (t.ContainerID, error) 
 		return createdContainerID, nil
 	}
 
-	return createdContainerID, client.doStartContainer(bg, c, createdContainer)
+	return createdContainerID, client.doStartContainer(bg, c, createdContainerID)
 
 }
 
-func (client dockerClient) doStartContainer(bg context.Context, c t.Container, creation container.CreateResponse) error {
+func (client dockerClient) doStartContainer(bg context.Context, c t.Container, createdID t.ContainerID) error {
 	name := c.Name()
 
-	log.Debugf("Starting container %s (%s)", name, t.ContainerID(creation.ID).ShortID())
-	err := client.api.ContainerStart(bg, creation.ID, container.StartOptions{})
+	log.Debugf("Starting container %s (%s)", name, createdID.ShortID())
+	_, err := client.api.ContainerStart(bg, string(createdID), sdkClient.ContainerStartOptions{})
 	if err != nil {
 		return err
 	}
@@ -380,7 +403,8 @@ func (client dockerClient) doStartContainer(bg context.Context, c t.Container, c
 func (client dockerClient) RenameContainer(c t.Container, newName string) error {
 	bg := context.Background()
 	log.Debugf("Renaming container %s (%s) to %s", c.Name(), c.ID().ShortID(), newName)
-	return client.api.ContainerRename(bg, string(c.ID()), newName)
+	_, err := client.api.ContainerRename(bg, string(c.ID()), sdkClient.ContainerRenameOptions{NewName: newName})
+	return err
 }
 
 func (client dockerClient) IsContainerStale(container t.Container, params t.UpdateParams) (stale bool, latestImage t.ImageID, err error) {
@@ -396,7 +420,7 @@ func (client dockerClient) IsContainerStale(container t.Container, params t.Upda
 }
 
 func (client dockerClient) HasNewImage(ctx context.Context, container t.Container) (hasNew bool, latestImage t.ImageID, err error) {
-	currentImageID := t.ImageID(container.ContainerInfo().ContainerJSONBase.Image)
+	currentImageID := t.ImageID(container.ContainerInfo().Image)
 	imageName := container.ImageName()
 
 	newImageInfo, err := client.api.ImageInspect(ctx, imageName)
@@ -475,17 +499,17 @@ func (client dockerClient) PullImage(ctx context.Context, container t.Container)
 func (client dockerClient) RemoveImageByID(id t.ImageID) error {
 	log.Infof("Removing image %s", id.ShortID())
 
-	items, err := client.api.ImageRemove(
+	removed, err := client.api.ImageRemove(
 		context.Background(),
 		string(id),
-		image.RemoveOptions{
+		sdkClient.ImageRemoveOptions{
 			Force: true,
 		})
 
 	if log.IsLevelEnabled(log.DebugLevel) {
 		deleted := strings.Builder{}
 		untagged := strings.Builder{}
-		for _, item := range items {
+		for _, item := range removed.Items {
 			if item.Deleted != "" {
 				if deleted.Len() > 0 {
 					deleted.WriteString(`, `)
@@ -511,28 +535,24 @@ func (client dockerClient) ExecuteCommand(containerID t.ContainerID, command str
 	clog := log.WithField("containerID", containerID)
 
 	// Create the exec
-	execConfig := container.ExecOptions{
-		Tty:    true,
-		Detach: false,
-		Cmd:    []string{"sh", "-c", command},
+	execConfig := sdkClient.ExecCreateOptions{
+		TTY: true,
+		Cmd: []string{"sh", "-c", command},
 	}
 
-	exec, err := client.api.ContainerExecCreate(bg, string(containerID), execConfig)
+	exec, err := client.api.ExecCreate(bg, string(containerID), execConfig)
 	if err != nil {
 		return false, err
 	}
 
-	response, attachErr := client.api.ContainerExecAttach(bg, exec.ID, container.ExecStartOptions{
-		Tty:    true,
-		Detach: false,
-	})
+	response, attachErr := client.api.ExecAttach(bg, exec.ID, sdkClient.ExecAttachOptions{TTY: true})
 	if attachErr != nil {
 		clog.Errorf("Failed to extract command exec logs: %v", attachErr)
 	}
 
 	// Run the exec
-	execStartCheck := container.ExecStartOptions{Detach: false, Tty: true}
-	err = client.api.ContainerExecStart(bg, exec.ID, execStartCheck)
+	execStartCheck := sdkClient.ExecStartOptions{Detach: false, TTY: true}
+	_, err = client.api.ExecStart(bg, exec.ID, execStartCheck)
 	if err != nil {
 		return false, err
 	}
@@ -572,12 +592,12 @@ func (client dockerClient) waitForExecOrTimeout(bg context.Context, ID string, e
 	}
 
 	for {
-		execInspect, err := client.api.ContainerExecInspect(ctx, ID)
+		execInspect, err := client.api.ExecInspect(ctx, ID, sdkClient.ExecInspectOptions{})
 
 		//goland:noinspection GoNilness
 		log.WithFields(log.Fields{
 			"exit-code":    execInspect.ExitCode,
-			"exec-id":      execInspect.ExecID,
+			"exec-id":      execInspect.ID,
 			"running":      execInspect.Running,
 			"container-id": execInspect.ContainerID,
 		}).Debug("Awaiting timeout or completion")
@@ -614,9 +634,9 @@ func (client dockerClient) waitForStopOrTimeout(c t.Container, waitTime time.Dur
 		case <-timeout:
 			return nil
 		default:
-			if ci, err := client.api.ContainerInspect(bg, string(c.ID())); err != nil {
+			if ci, err := client.api.ContainerInspect(bg, string(c.ID()), sdkClient.ContainerInspectOptions{}); err != nil {
 				return err
-			} else if !ci.State.Running {
+			} else if !ci.Container.State.Running {
 				return nil
 			}
 		}

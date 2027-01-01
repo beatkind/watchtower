@@ -6,7 +6,7 @@ import (
 
 	"github.com/beatkind/watchtower/v2/internal/actions/mocks"
 	"github.com/beatkind/watchtower/v2/pkg/registry/manifest"
-	"github.com/docker/docker/api/types/image"
+	"github.com/moby/moby/api/types/image"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )

@@ -4,26 +4,26 @@ import (
 	"github.com/beatkind/watchtower/v2/pkg/registry/helpers"
 	watchtowerTypes "github.com/beatkind/watchtower/v2/pkg/types"
 	ref "github.com/distribution/reference"
-	"github.com/docker/docker/api/types/image"
+	"github.com/moby/moby/client"
 	log "github.com/sirupsen/logrus"
 )
 
 // GetPullOptions creates a struct with all options needed for pulling images from a registry
-func GetPullOptions(imageName string) (image.PullOptions, error) {
+func GetPullOptions(imageName string) (client.ImagePullOptions, error) {
 	auth, err := EncodedAuth(imageName)
 	log.Debugf("Got image name: %s", imageName)
 	if err != nil {
-		return image.PullOptions{}, err
+		return client.ImagePullOptions{}, err
 	}
 
 	if auth == "" {
-		return image.PullOptions{}, nil
+		return client.ImagePullOptions{}, nil
 	}
 
 	// CREDENTIAL: Uncomment to log docker config auth
 	// log.Tracef("Got auth value: %s", auth)
 
-	return image.PullOptions{
+	return client.ImagePullOptions{
 		RegistryAuth:  auth,
 		// PrivilegeFunc: DefaultAuthHandler,
 	}, nil

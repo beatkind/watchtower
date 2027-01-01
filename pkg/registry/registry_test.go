@@ -10,6 +10,32 @@ import (
 )
 
 var _ = Describe("Registry", func() {
+	Describe("GetPullOptions", func() {
+		BeforeEach(func() {
+			GinkgoT().Setenv("REPO_USER", "")
+			GinkgoT().Setenv("REPO_PASS", "")
+			GinkgoT().Setenv("DOCKER_CONFIG", GinkgoT().TempDir())
+		})
+		It("should pass on the configured credentials", func() {
+			GinkgoT().Setenv("REPO_USER", "containrrr-user")
+			GinkgoT().Setenv("REPO_PASS", "containrrr-pass")
+			expected, err := unit.EncodedEnvAuth()
+			Expect(err).NotTo(HaveOccurred())
+
+			opts, err := unit.GetPullOptions("ghcr.io/prefix/imagename:latest")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(opts.RegistryAuth).To(Equal(expected))
+		})
+		It("should not set any credentials when none are configured", func() {
+			opts, err := unit.GetPullOptions("ghcr.io/prefix/imagename:latest")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(opts.RegistryAuth).To(BeEmpty())
+		})
+		It("should return an error for an invalid image name", func() {
+			_, err := unit.GetPullOptions("")
+			Expect(err).To(HaveOccurred())
+		})
+	})
 	Describe("WarnOnAPIConsumption", func() {
 		When("Given a container with an image from ghcr.io", func() {
 			It("should want to warn", func() {

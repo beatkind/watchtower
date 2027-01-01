@@ -2,5 +2,12 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "packageRules": [
+    {
+      "description": "The moby client and API modules are released together",
+      "matchPackageNames": ["github.com/moby/moby/**"],
+      "groupName": "moby"
+    }
   ]
 }
